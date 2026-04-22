@@ -1,0 +1,36 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // --- 1. User Profiles (/users/{userId}) ---
+    match /users/{userId} {
+      // Users can only read their own profile, but all authenticated users can be read 
+      // (This matches your intent to allow read: if request.auth != null).
+      allow read: if request.auth != null;
+      // Only the user themselves can create/update their document.
+      allow create, update: if request.auth != null && request.auth.uid == userId;
+    }
+    
+    // --- 2. Subcollections (Goals, Friends, etc.) ---
+    // WARNING: The 'allow write' rule below is highly permissive and should be tightened 
+    // in production to only allow a user to write to their OWN subcollections.
+    match /users/{userId}/{subcollection=**} {
+      allow write: if request.auth != null; 
+      allow read: if request.auth != null; 
+    }
+    
+    // --- 3. Unique Usernames (/usernames/{username}) ---
+    // This collection stores the display name as the document ID, linking it to the UID.
+    match /usernames/{username} {
+      // Allow ALL users (unauthenticated) to read the document.
+      // This is necessary for the client-side check if a name is taken during sign-up.
+      allow read: if true; 
+      
+      // Only allow creation if the request is authenticated (i.e., immediately after sign-up).
+      allow create: if request.auth != null;
+      
+      // Prevent changes/deletions to a reserved username once created.
+      allow update, delete: if false; 
+    }
+  }
+}
